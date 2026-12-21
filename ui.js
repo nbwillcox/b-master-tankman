@@ -27,14 +27,17 @@ function menuDraw(ctx, items, sel, cx, y, step, frame) {
   }
 }
 function backdrop(ctx, region, scroll) {
-  BM.useRegionGfx(region); var g = BM.gfx, fx = -Math.floor((scroll * 0.25) % 256), nx = -Math.floor((scroll * 0.5) % 256), i;
+  BM.useRegionGfx(region); if (BM.HD && BM.HD.on && !BM.gfx.codeRegion) { if (BM.gfx.rg.bg) BM.HD.backdrop(ctx, BM.gfx.rg, scroll, region, Math.floor(scroll * 3)); return; } var g = BM.gfx, fx = -Math.floor((scroll * 0.25) % 256), nx = -Math.floor((scroll * 0.5) % 256), i;
   if (g.rg && g.rg.bg) { var bx = -Math.floor(((scroll * 0.25) % 512) * BM.S) / BM.S; ctx.drawImage(g.rg.bg, bx, 0, 512, 216); ctx.drawImage(g.rg.bg, bx + 512, 0, 512, 216); return; }   // the region's painted backdrop
   for (i = 0; i < 3; i++) ctx.drawImage(g.far.c, fx + i * 256, 0);
   for (i = 0; i < 3; i++) ctx.drawImage(g.near.c, nx + i * 256, 0);
 }
 function floorStrip(ctx, scroll, y) { var g = BM.gfx, o = -Math.floor(scroll % 16), i, t0 = Math.floor(scroll / 16);
+  if (BM.HD && BM.HD.on && !g.codeRegion) { if (!g.rg.rock || !g.rg.edge) return; o = -(scroll % 16); for (i = 0; i < 26; i++) { ctx.drawImage(g.rg.rock, ((t0 + i) & 7) * 16, 0, 16, 32, o + i * 16, y, 16, 32); ctx.drawImage(g.rg.edge, ((t0 + i) & 7) * 24, 0, 24, 24, o + i * 16 - 4, y - 8, 24, 24); } return; }
   if (g.rg && g.rg.terr) { for (i = 0; i < 26; i++) { ctx.drawImage(g.rg.terr, ((t0 + i) & 3) * 16, 14 * 16, 16, 16, o + i * 16, y, 16, 16); ctx.drawImage(g.rg.terr, (((t0 + i) & 3) + 4) * 16, 15 * 16, 16, 16, o + i * 16, y + 16, 16, 16); } return; }
   for (i = 0; i < 26; i++) { ctx.drawImage(g.tiles.c, (4 + (((i + Math.floor(scroll / 16)) % 5 === 0) ? 0 : 0)) * 16, 0, 16, 16, o + i * 16, y, 16, 16); ctx.drawImage(g.tiles.c, 15 * 16, 0, 16, 16, o + i * 16, y + 16, 16, 16); } }
+/* the tank as a picture, wheels turning: x, y = the middle of the ground it stands on */
+function tankPic(ctx, x, y, roll, bob) { if (BM.HD && BM.HD.on) { BM.shadow(ctx, x, y, 18, 3, 0.7); BM.HD.tank(ctx, x, y, 0, 0, 0, roll, bob || 0, 0, 0); } else BM.blit(ctx, BM.gfx.tank[(roll / 4) & 3][0][0][0], x - 17, y - 25 - (bob || 0)); }
 function dim(ctx, a) { BM.dither(ctx, a * 4); }   // a see-through sheet of black over the scene
 
 /* ---------- title ---------- */
@@ -60,28 +63,44 @@ S.Title = {
   },
   draw: function (ctx) {
     var t = this.t, sc = t * 0.9, logo = (SPR.ui_logo && SPR.ui_logo.art) ? SPR.ui_logo : BM.gfx.logo, ly = t < 40 ? -70 + (t / 40) * (t / 40) * 86 : 16 + Math.max(0, Math.sin((t - 40) / 5) * 6 * Math.max(0, 1 - (t - 40) / 30));
-    backdrop(ctx, 1, sc); floorStrip(ctx, sc * 2, 184);
-    var bob = (t >> 3) & 1, tk = BM.gfx.tank[(t >> 2) & 3][0][0][0]; BM.blit(ctx, tk, 60 + Math.sin(t / 50) * 10, 159 - bob);
-    BM.blit(ctx, SPR.gordo_far, 300 + Math.sin(t / 90) * 8, 152);
-    BM.blit(ctx, logo, Math.round(192 - logo.w / 2), Math.round(ly));
-    if (t > 60) BM.drawTextC(ctx, 'A TANK AND PILOT ADVENTURE', 192, 86, COL.yellow, 1, true);
+    var art = BM.HD && BM.HD.on && BM.HD.im.title, zm = 1.07 + 0.012 * Math.sin(t / 420);
+    if (art) {   // the painting, drifting slowly, with spores and headlight glow over it
+      ctx.imageSmoothingEnabled = true; ctx.draw1x(art, 0, 0, art.width, art.height, 184 - 192 * zm + Math.sin(t / 510) * 2, 108 - 108 * zm, 384 * zm, 216 * zm); ctx.imageSmoothingEnabled = false;
+      for (var mi = 0; mi < 26; mi++) BM.glow(ctx, mi % 3 ? 'y' : 'c', (mi * 61 + t * (0.05 + (mi % 5) * 0.03)) % 400 - 8, 216 - (mi * 37 + t * (0.08 + (mi % 4) * 0.04)) % 230, 1.2 + (mi % 4) * 0.7, 0.35 + 0.3 * Math.sin(t / 21 + mi));
+      BM.HD.vignette(ctx, 0.9);
+    } else {
+      backdrop(ctx, 1, sc); floorStrip(ctx, sc * 2, 184); tankPic(ctx, 77 + Math.sin(t / 50) * 10, 184, sc * 2, (t >> 3) & 1);
+      BM.blit(ctx, SPR.gordo_far, 300 + Math.sin(t / 90) * 8, 184 - SPR.gordo_far.h);
+    }
+    if (art) { BM.glow(ctx, 'o', 192, ly + 26, 150, 0.16, 50); BM.glow(ctx, 'c', 192, ly + 60, 150, 0.14, 50); } BM.blit(ctx, logo, 192 - logo.w / 2, art ? ly - 10 : Math.round(ly));
+    if (t > 60) BM.drawTextC(ctx, 'A TANK AND PILOT ADVENTURE', 192, art ? 95 : 86, COL.yellow, 1, true); var my = art ? 108 : 96;
     var it = this.items(), names = it.map(function (x) { return x[0]; });
-    BM.panel(ctx, 112, 96, 160, 12 + names.length * 12, '#4F4F4F', '#000000');
-    menuDraw(ctx, names, this.sel, 192, 103, 12, t);
-    if (this.save && it[this.sel][1] === 'cont') BM.drawTextC(ctx, TX.areas[this.save.region] + '  ' + fmtTime(this.save.time) + '  ' + BM.percent(this.save) + '%', 192, 176, COL.yellow, 1, true);
+    var pw = art ? names.reduce(function (n, s) { return Math.max(n, BM.textW(s) + 36); }, 118) : 160; BM.panel(ctx, 192 - pw / 2, my, pw, 12 + names.length * 12, '#4F4F4F', '#000000');
+    menuDraw(ctx, names, this.sel, 192, my + 7, 12, t);
+    if (this.save && it[this.sel][1] === 'cont') BM.drawTextC(ctx, TX.areas[this.save.region] + '  ' + fmtTime(this.save.time) + '  ' + BM.percent(this.save) + '%', 192, my + 16 + names.length * 12, COL.yellow, 1, true);
     BM.drawTextC(ctx, TX.backHint, 192, 205, COL.grey, 1, true);
     if (BM.settings.mute) BM.drawText(ctx, BM.keyText('Sound off ({mute})'), 4, 4, COL.grey, 1, true);
   }
 };
 
 /* ---------- story panels ---------- */
+/* a sprite k times its size, standing on the line y */
+function big(ctx, s, x, y, k) { if (!s) return; ctx.imageSmoothingEnabled = true; if (s.flip) ctx.flipImage(s.c, s.x, s.y, s.w, s.h, x - s.w * k / 2, y - s.h * k, s.w * k, s.h * k); else ctx.drawImage(s.c, s.x, s.y, s.w, s.h, x - s.w * k / 2, y - s.h * k, s.w * k, s.h * k); ctx.imageSmoothingEnabled = false; }
 function storyPic(ctx, n, t) {
   var b = (t >> 4) & 1;
-  if (n === 0) { backdrop(ctx, 2, 0); dim(ctx, 0.35); BM.blit(ctx, SPR['pilot_0' + (b ? 1 : 0)], 186, 70); BM.blit(ctx, SPR.gear, 170, 80); }
-  else if (n === 1) { backdrop(ctx, 1, 40); dim(ctx, 0.3); BM.blit(ctx, SPR.gordo, 180, 76); BM.blit(ctx, SPR.cell, 204 + b, 80); }
+  if (BM.HD && BM.HD.on) {   // the players of each scene stand large on the top edge of the text window
+    backdrop(ctx, [2, 1, 1, 6, 1][n] || 1, [0, 40, 120, 30, t * 0.6][n] || 0); dim(ctx, [0.35, 0.25, 0.25, 0.3, 0.15][n] || 0.2);
+    var gd = 127.5; if (n === 0) { BM.shadow(ctx, 192, gd, 22, 4, 0.7); BM.glow(ctx, 'w', 192, 95, 70, 0.2); big(ctx, SPR.pilot_00, 192, gd + Math.sin(t / 22) * 0.4, 2.7); big(ctx, SPR.gear, 238, gd, 2); }
+    else if (n === 1) { BM.shadow(ctx, 176, gd, 34, 4, 0.7); big(ctx, SPR.gordof, 176, gd, 2.8); BM.glow(ctx, 'g', 226, 114, 40, 0.6 + 0.15 * Math.sin(t / 9)); big(ctx, SPR.cell, 226, gd - 1 - b * 0.5, 2.2); }
+    else if (n === 2) { BM.shadow(ctx, 168 + (t % 400) * 0.12, gd, 60, 5, 0.7); big(ctx, SPR.gordof, 168 + (t % 400) * 0.12, gd + Math.sin(t / 7) * 0.5, 5.4); }
+    else { if (n === 4) BM.glow(ctx, 'w', 250, 116, 70, 0.3, 22); tankPic(ctx, 192, gd, n === 4 ? t * 1.6 : 0, n === 4 ? b * 0.3 : 0); }
+    return;
+  }
+  if (n === 0) { backdrop(ctx, 2, 0); dim(ctx, 0.35); BM.blitC(ctx, SPR['pilot_0' + (b ? 1 : 0)], 192, 78); BM.blitC(ctx, SPR.gear, 172, 84); }
+  else if (n === 1) { backdrop(ctx, 1, 40); dim(ctx, 0.3); BM.blitC(ctx, SPR.gordo, 186, 80); BM.blitC(ctx, SPR.cell, 212 + b, 82); }
   else if (n === 2) { backdrop(ctx, 1, 120); dim(ctx, 0.3); BM.blit(ctx, SPR.gordo_far, 168 + (t % 200) * 0.2, 60); }
-  else if (n === 3) { backdrop(ctx, 6, 30); dim(ctx, 0.3); BM.blit(ctx, BM.gfx.tank[0][0][0][0], 175, 66); }
-  else { backdrop(ctx, 1, t * 0.6); dim(ctx, 0.2); BM.blit(ctx, BM.gfx.tank[(t >> 2) & 3][0][0][0], 175, 66 - b); }
+  else if (n === 3) { backdrop(ctx, 6, 30); dim(ctx, 0.3); tankPic(ctx, 192, 91, 0, 0); }
+  else { backdrop(ctx, 1, t * 0.6); dim(ctx, 0.2); tankPic(ctx, 192, 91, t, b * 0.5); }
 }
 function storyText(ctx, lines, t) { var show = Math.floor(t * 0.8), n = 0; BM.panel(ctx, 62, 128, 260, 50, '#ADADAD'); for (var i = 0; i < lines.length; i++) { BM.drawText(ctx, lines[i].substr(0, Math.max(0, show - n)), 72, 138 + i * 12, COL.white); n += lines[i].length; } return show >= n; }
 S.Intro = {
@@ -344,12 +363,12 @@ S.Ending = {
     var t = this.t, s = this.G.save, st = TX.stats, i;
     if (this.phase === 0) {
       backdrop(ctx, 8, t * 0.3); dim(ctx, 0.3);
-      if (this.n === 0) BM.blit(ctx, BM.gfx.tank[0][0][0][0], 175, 66); else if (this.n === 1) { BM.blit(ctx, SPR.gordo, 184, 78); BM.blit(ctx, SPR.lettuce, 174, 82); BM.blit(ctx, SPR.lettuce, 204, 83); }
+      if (this.n === 0) tankPic(ctx, 192, 91, 0, 0); else if (this.n === 1) { BM.blit(ctx, SPR.gordo, 184, 78); BM.blit(ctx, SPR.lettuce, 174, 82); BM.blit(ctx, SPR.lettuce, 204, 83); }
       else if (this.n === 2) { BM.blit(ctx, SPR.pilot_20, 170, 72); BM.blit(ctx, SPR.lettuce, 184, 78 + ((t >> 4) & 1)); BM.blit(ctx, SPR.gordo, 196, 78); }
-      else BM.blit(ctx, BM.gfx.tank[(t >> 2) & 3][0][0][0], 120 + (t % 300) * 0.5, 66 - (t % 300) * 0.08);
+      else tankPic(ctx, 137 + (t % 300) * 0.5, 91 - (t % 300) * 0.08, t, 0);
       storyText(ctx, TX.ending[this.n], t);
     } else if (this.phase === 1) {
-      var reg = 8 - (Math.floor(t / 210) % 8); backdrop(ctx, reg, t * 1.2); floorStrip(ctx, t * 2.4, 184); BM.blit(ctx, BM.gfx.tank[(t >> 2) & 3][0][0][0], 170, 159 - ((t >> 3) & 1));
+      var reg = 8 - (Math.floor(t / 210) % 8); backdrop(ctx, reg, t * 1.2); floorStrip(ctx, t * 2.4, 184); tankPic(ctx, 187, 184, t * 2.4, ((t >> 3) & 1) * 0.3);
       BM.drawText(ctx, TX.areas[reg], 8, 8, COL.grey, 1, true); dim(ctx, 0.25);
       for (i = 0; i < TX.credits.length; i++) { var y = 216 - t * 0.35 + i * 16; if (y > -10 && y < 216) BM.drawTextC(ctx, TX.credits[i], 192, y, i === 0 ? COL.yellow : COL.white, i === 0 ? 2 : 1, true); }
     } else {

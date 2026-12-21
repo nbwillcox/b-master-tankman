@@ -4,8 +4,8 @@ A tank-and-pilot adventure for Nic's Arcade. Drive the six-wheeled B-Master thro
 regions, climb out at the small doors to fight through overhead dungeons on foot, and beat each
 boss to win the tank part that opens the next road. Find Gordo the tortoise and bring him home.
 
-It is an original homage to the tank-and-pilot games of the late 1980s. Every sprite, tile, sound
-and tune is made by code in this folder. Nothing is copied and nothing loads from the internet.
+It is an original homage to the tank-and-pilot games of the late 1980s. The pictures were
+drawn for it on this PC, the sound and music are made by code. Nothing is copied and nothing loads from the internet.
 
 HOW TO PLAY
   Start the arcade and pick B-Master TankMan in the Action tab.
@@ -57,6 +57,7 @@ FILES
   sprites.js .. sprites3, tiles.js, bossart.js, bossart2.js   the older code-drawn art (fallback) and its tools
   audio.js              synthesiser, sound effects, 16 songs
   render.js             drawing the play field and HUD
+  renderhd.js           the HD art set: terrain layers, light, backdrops, the tank's parts, dungeon surfaces
   ui.js                 title, story, options, map, pause, ending
   game.js               loop, keyboard and gamepad input, saving
 
@@ -64,22 +65,28 @@ FILES
   node run_all.js  runs them one after another.
 
 ART
-  The game is laid out in 384 x 216 units and drawn at 1536 x 864 (4 pixels per unit), so a map tile is 64 x 64.
-  The pictures are in art\ : two sprite sheets (atlas_0.png, atlas_1.png) and, for each of the 8 regions, rock
-  (terr), inner rock (rockin), object tiles (tiles), dungeon surfaces (dun), dungeon objects (dtiles) and a backdrop (bg).
-  art\atlas.js lists them. They were generated with ComfyUI on this PC (model FLUX.2 Klein 4B) from written
-  descriptions of original designs, then cut out, fitted to the exact box of each sprite, and packed. Second
-  animation frames are redraws of the first picture in a new pose (same creature, legs swapped, wings down...). Nothing is
-  copied from another game, and nothing is loaded from the internet.
-  Text is drawn from art\font.png and font2.png (DejaVu Sans Mono Bold, a freely licensed typeface, rendered to a sheet).
-  The older code-drawn art is still in the .js files: it is what the logic tests use, and what the game falls back
-  to if a picture is missing.
+  The game is laid out in 384 x 216 units and drawn at 3072 x 1728 (8 pixels per unit), so a map tile is 128 x 128.
+  The pictures are WebP files in art\ , listed in art\atlas.js:
+    atlas_N          every sprite: the tank in parts (body, 24 cannon angles, 48 wheel steps), pilot, creatures, bosses, items, shots
+    tiles, dtiles    things that sit in a map tile, side view and dungeon;  liq, surf  water, lava and honey;  shade, vig, dark  shadows
+    rock_N, edge_N   for each of the 8 regions: its rock, and the ragged edges, turf and platforms laid over it
+    rt_N, dun_N      its props and lamps, and its dungeon floor and wall fronts
+    bg_N, near_N     its far backdrop and the scenery in front of that
+    title, font      the title painting, and the text (DejaVu Sans Mono Bold, a freely licensed typeface)
+  They were generated with ComfyUI on this PC (model Qwen Image 2.1 Turbo) from written descriptions of original designs, then
+  cut out, fitted and packed. Animation frames are redraws of the first picture in a new pose. Nothing is copied from another
+  game, and nothing is loaded from the internet.
+  renderhd.js layers it all: rock, depth shading, edges, turf in front of the wheels, water over what is in it, coloured light.
+  The older code-drawn art is still in the .js files: it is what the logic tests use, and what the game falls back to if a
+  picture is missing.
   To rebuild (ComfyUI must be running on port 8189; see B-Master TankMan\tools):
-    node art_spec.js      the list of pictures and their descriptions  -> comfy\spec.json
-    node gen_art.js       draws any picture not drawn yet, one at a time
-    node export_tiles.js  the base tile sheets the object tiles are laid over
-    python build_art.py   cuts, fits, animates and packs everything into art\  (use ComfyUI's own Python)
-    node check_art.js     checks every sprite and region has its picture and the game runs with them
+    node hd_spec.js                   the list of pictures and their descriptions  -> comfy\hd_spec.json
+    node hd_gen.js                    draws any picture not drawn yet, one at a time
+    python hd_build.py sprites        cuts, fits and packs the sprites and shared tiles   (use ComfyUI's own Python)
+    python hd_build.py region 1 2 3   the files of those regions
+    python hd_build.py index          art\atlas.js, always last
+    node check_art.js                 checks every sprite and region has its picture and the game runs with them
+    node hd_shot.js area 3 dungeon 2  pictures of real frames in tools\out\ , drawn without a browser
 
 CREDITS
   Made for Nic's Arcade. Design, code, pixel art and music are original to this game.

@@ -309,7 +309,7 @@ BM.TEXT = {
     noPad: 'No gamepad found. Press a button on it first', padDir: 'The stick and D-pad cannot be changed',
     lastPad: 'That action needs a button', onlyPad: 'That is the only button for ', clearedPad: 'Button cleared' },
   credits: ['B-Master TankMan', '', 'An original homage to the tank-and-pilot', 'adventures of the late 1980s.', '',
-    'Design, code, pixel art and music', 'made for Nic\'s Arcade.', '', 'Every sprite and every note is drawn', 'and played by code. Nothing is copied.', '',
+    'Design, code, pixel art and music', 'made for Nic\'s Arcade.', '', 'Pictures drawn for it on this PC, every', 'note played by code. Nothing is copied.', '',
     'Thank you for playing.', '', 'Gordo says: munch.'],
   ending: [
     ['The Bloom core winds down. The green', 'glow fades out of the walls.'],

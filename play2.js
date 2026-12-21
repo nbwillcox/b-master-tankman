@@ -184,7 +184,7 @@ BM.tankWeapons = function (G, t, I) {
   var breaker = (s.parts & P.breaker) !== 0, kind = breaker ? BK.SHELL : BK.BOLT;
   if (countShots(G, kind) >= K.boltMax) return;
   var dx = t.face, dy = 0, cx = t.x + 14, cy = t.y + 8, mx, my;
-  if (!t.att) { if (I.h.up) { dx = 0; dy = -1; mx = cx + t.face * 6; my = t.y - 12; } else { mx = cx + t.face * 17; my = t.y - 2; } }
+  if (!t.att) { if (I.h.up) { dx = 0; dy = -1; mx = cx - t.face * 2; my = t.y - 16; } else { mx = cx + t.face * 17; my = t.y - 2; } }
   else if (t.att === 3) { if (I.h.down) { dx = 0; dy = 1; mx = cx; my = t.y + 20; } else { mx = cx + t.face * 17; my = t.y + 12; } }
   else { var away = t.att === 1 ? 1 : -1; if (t.att === 1 ? I.h.right : I.h.left) { dx = away; dy = 0; mx = cx + away * 18; my = cy; } else { dx = 0; dy = t.vface; mx = cx + away * 4; my = cy + t.vface * 18; } }
   var b = shoot(G, kind, mx, my, dx * K.boltSpeed, dy * K.boltSpeed, 0, breaker ? 2 : 1, K.boltLife);

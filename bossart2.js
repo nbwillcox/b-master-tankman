@@ -4,7 +4,8 @@
 'use strict';
 var BM = window.BM, c = BM.pc, B = BM.bossPix, SPR = BM.SPR, K = c('0'), W = c('5'), RO = c('c'), DRAW = BM.BOSSDRAW;
 function spr(G, on, name) { return (on && !G.set.flash && SPR[name + 'w']) || SPR[name]; }
-function put(ctx, s, x, y) { BM.blit(ctx, s, x - s.w / 2, y - s.h / 2); }
+var HD = BM.HD || { on: false };
+function put(ctx, s, x, y) { if (s) BM.blit(ctx, s, x - s.w / 2, y - s.h / 2); }
 
 /* ---- the Bloom Heart: shut (armoured petals) and open (the red core showing), plus a vine head ---- */
 [0, 1].forEach(function (f) {
@@ -22,7 +23,8 @@ DRAW.heart = function (ctx, G, b, ox, oy) {
   var i, v, left = 0, f = (b.tm >> 4) & 1, k;
   for (i = 0; i < b.parts.length; i++) {
     v = b.parts[i]; if (v.dead) continue; left++;
-    ctx.fillStyle = '#4F4F4F'; for (k = 1; k < 8; k++) ctx.fillRect(Math.round(b.x + (v.x - b.x) * k / 8 - 2 - ox + Math.sin(b.tm / 14 + k) * 2), Math.round(b.y + (v.y - b.y) * k / 8 - 2 - oy), 4, 4);
+    if (HD.on) { var ax = b.x, ay = b.y, L = 26; for (k = 1; k < L; k++) { var q = k / L, wx = ax + (v.x - ax) * q + Math.sin(b.tm / 14 + k * 0.45) * 5 * Math.sin(q * 3.14) - ox, wy = ay + (v.y - ay) * q + Math.cos(b.tm / 17 + k * 0.4) * 4 * Math.sin(q * 3.14) - oy; put(ctx, SPR.vine_link, wx, wy); } }
+    else { ctx.fillStyle = '#4F4F4F'; for (k = 1; k < 8; k++) ctx.fillRect(Math.round(b.x + (v.x - b.x) * k / 8 - 2 - ox + Math.sin(b.tm / 14 + k) * 2), Math.round(b.y + (v.y - b.y) * k / 8 - 2 - oy), 4, 4); }
   }
   put(ctx, spr(G, b.flash > 0, (left ? 'heart_shut_' : 'heart_open_') + f), b.x - ox, b.y - oy);
   for (i = 0; i < b.parts.length; i++) { v = b.parts[i]; if (!v.dead) put(ctx, spr(G, v.flash > 0, 'vine'), v.x - ox, v.y - oy + (v.t > 150 ? -3 : 0)); }
@@ -39,8 +41,10 @@ DRAW.heart = function (ctx, G, b, ox, oy) {
   }, 'fw');
 });
 DRAW.over1 = function (ctx, G, b, ox, oy) {
-  var f = b.st === 'walk' ? (b.tm >> 4) & 1 : 0, lift = b.st === 'stompW' ? -Math.min(8, b.stT / 3) : 0, n = 'ovr_' + f + (b.face > 0 ? 'f' : '');
-  put(ctx, (b.flash > 0 && !G.set.flash && SPR[n + 'w']) || SPR[n], b.x - ox, b.y + lift - oy);
+  var f = b.st === 'walk' ? (HD.on ? (b.tm >> 3) & 3 : (b.tm >> 4) & 1) : 0, lift = b.st === 'stompW' ? -Math.min(8, b.stT / 3) : 0, n = 'ovr_' + f + (b.face > 0 ? 'f' : '');
+  var s = (b.flash > 0 && !G.set.flash && SPR[n + 'w']) || SPR[n];
+  if (HD.on) { var sink = BM.TFLAG[BM.tileAt(G.R, Math.floor(b.x / 16), Math.floor((b.y + 36) / 16))] & BM.F.MAGMA ? 8 : 0; if (!sink) BM.shadow(ctx, b.x - ox, b.y + 32 - oy, 30, 5, 0.7); BM.blit(ctx, s, b.x - s.w / 2 - ox, b.y + 32.5 + sink + lift - s.h - oy); BM.glow(ctx, 'g', b.x + (b.face > 0 ? 1 : -1) * 10 - ox, b.y - 24 - oy, 24, 0.45); return; }
+  put(ctx, s, b.x - ox, b.y + lift - oy);
 };
 
 /* ---- OVERGROWTH form 2: the core on spider legs ---- */

@@ -276,7 +276,7 @@ BM.conformSprites = function () { BM.SPRPAL = {}; for (var n in BM.PIXS) { var f
    The game is laid out in 384 x 216 units and drawn at twice that. Every sprite is doubled with Scale2x, then shaded:
    the doubled black outline is thinned to one pixel and its inner half becomes a light rim (top and left) or a dark rim
    (bottom and right) in the sprite's own palette. Art drawn natively at double size goes in BM.HI and is used as it is. */
-BM.S = window.BM_SCALE || 4;   // real pixels per game unit: 4 for play (1536 x 864); the logic tests ask for 1
+BM.S = window.BM_SCALE || 8;   // real pixels per game unit: 8 for play (3072 x 1728); the logic tests ask for 1
 BM.HI = {}; BM.HIRAW = {};
 /* a drawing surface that takes the same shape calls as Pix but makes them at double size. Creature and boss art is
    drawn through it a second time, so curves and slanted lines are truly finer, not just a doubled small picture. */
@@ -341,15 +341,15 @@ BM.hiPix = function (n) {
    picture fills when it arrives. force = draw everything by code after all (a picture failed to load). */
 BM.buildAtlas = function (force) {
   if (!BM.conformed) BM.conformSprites();
-  var A = window.BM_ART, S = BM.S, listed = (!force && A && A.S === S && A.spr && A.pages && A.pages.length && typeof Image !== 'undefined') ? A.spr : {}, todo = {}, n, any = false;
-  for (n in BM.PIXS) if (!listed[n]) { todo[n] = BM.PIXS[n]; any = true; }
+  var A = window.BM_ART, S = BM.S, listed = (!force && A && A.S === S && A.spr && A.pages && A.pages.length && typeof Image !== 'undefined') ? A.spr : {}, todo = {}, n, any = false, hd = !force && BM.HD && BM.HD.on;
+  for (n in BM.PIXS) if (!listed[n] && !(hd && (BM.HD.base(n) || /^tank_\d/.test(n)))) { todo[n] = BM.PIXS[n]; any = true; }
   var at = any ? BM.packAtlas(todo) : { pages: [], map: {} }, pages = at.pages.map(function (p) { return new Pix(p.w * S, p.h * S); });
   Object.keys(at.map).forEach(function (n) { var m = at.map[n]; pages[m[0]].blit(S === 1 ? BM.PIXS[n] : S === 2 ? BM.hiPix(n) : BM.hiPix(n).scale(S / 2), m[1] * S, m[2] * S); });
   var cvs = pages.map(BM.toCanvas);
   if (!BM.blankCv) BM.blankCv = BM.toCanvas(new Pix(4, 4));
   for (n in BM.PIXS) {
     var m = at.map[n], s = BM.SPR[n] || (BM.SPR[n] = {});
-    if (m) { s.c = cvs[m[0]]; s.x = m[1]; s.y = m[2]; s.w = m[3]; s.h = m[4]; s.art = false; }
+    if (m) { s.c = cvs[m[0]]; s.x = m[1]; s.y = m[2]; s.w = m[3]; s.h = m[4]; s.art = false; s.flip = s.flash = false; }
     else if (!s.c) { s.c = BM.blankCv; s.x = 0; s.y = 0; s.w = BM.PIXS[n].w; s.h = BM.PIXS[n].h; }
   }
   BM.atlasPages = at.pages.length;
@@ -366,11 +366,17 @@ BM.sheet = function (pix, mode) {
 BM.HiCtx = function (real) { this.r = real; };
 Object.defineProperty(BM.HiCtx.prototype, 'fillStyle', { get: function () { return this.r.fillStyle; }, set: function (v) { this.r.fillStyle = v; } });
 Object.defineProperty(BM.HiCtx.prototype, 'globalAlpha', { get: function () { return this.r.globalAlpha; }, set: function (v) { this.r.globalAlpha = v; } });
+['globalCompositeOperation', 'imageSmoothingEnabled'].forEach(function (k) { Object.defineProperty(BM.HiCtx.prototype, k, { get: function () { return this.r[k]; }, set: function (v) { this.r[k] = v; } }); });
 BM.HiCtx.prototype.fillRect = function (x, y, w, h) { this.r.fillRect(Math.round(x * BM.S), Math.round(y * BM.S), Math.round(w * BM.S), Math.round(h * BM.S)); };
 BM.HiCtx.prototype.drawImage = function (img, a, b, c, d, e, f, g, h) {
   if (c === undefined) this.r.drawImage(img, Math.round(a * BM.S), Math.round(b * BM.S));
   else if (e === undefined) this.r.drawImage(img, Math.round(a * BM.S), Math.round(b * BM.S), Math.round(c * BM.S), Math.round(d * BM.S));
   else this.r.drawImage(img, Math.round(a * BM.S), Math.round(b * BM.S), Math.round(c * BM.S), Math.round(d * BM.S), Math.round(e * BM.S), Math.round(f * BM.S), Math.round(g * BM.S), Math.round(h * BM.S));
+};
+/* the same as the nine-number drawImage, mirrored left to right */
+BM.HiCtx.prototype.flipImage = function (img, a, b, c, d, e, f, g, h) {
+  var S = BM.S, x = Math.round(e * S), w = Math.round(g * S); this.r.setTransform(-1, 0, 0, 1, 2 * x + w, 0);
+  this.r.drawImage(img, Math.round(a * S), Math.round(b * S), Math.round(c * S), Math.round(d * S), x, Math.round(f * S), w, Math.round(h * S)); this.r.setTransform(1, 0, 0, 1, 0, 0);
 };
 /* for a picture kept at single size (the map): source in its own pixels, target in units */
 BM.HiCtx.prototype.draw1x = function (img, sx, sy, sw, sh, dx, dy, dw, dh) { this.r.drawImage(img, sx, sy, sw, sh, Math.round(dx * BM.S), Math.round(dy * BM.S), Math.round(dw * BM.S), Math.round(dh * BM.S)); };
