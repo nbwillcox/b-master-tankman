@@ -94,7 +94,7 @@ BM.hurtPlayer = function (G, dmg, sx, sy, safe) {
   } else {
     var p = G.pilot; if (p.inv > 0) return false;
     p.hp -= dmg; p.inv = PK.inv;
-    if (d.gunLoss >= 1 || G.rand() < d.gunLoss) { if (s.gun > 1) sfx('gundown'); s.gun = Math.max(1, s.gun - dmg); }
+    if (d.gunLoss >= 1 || G.rand() < d.gunLoss) { if (s.gun > 1) sfx('gundown'); s.gun = Math.max(1, s.gun - (G.set.diff === 2 ? dmg : 1)); }   // one level a hit; Hard takes as many as the hit does damage
     if (!safe) { var dx = p.x + 4 - sx, dy = p.y + p.h / 2 - (sy === undefined ? p.y : sy), l = Math.sqrt(dx * dx + dy * dy) || 1; p.kb = 6; p.kbx = dx / l * 1.8; p.kby = dy / l * 1.8; if (G.mode === 1) { p.kbx = dx >= 0 ? 1.4 : -1.4; p.vy = -1.6; p.ladder = false; } }
     sfx('hurt'); BM.shake(G, 2); BM.burst(G, p.x + 4, p.y + 4, 5, '#EA9E22', 1.6);
     if (p.hp <= 0) { p.hp = 0; BM.killPlayer(G); }

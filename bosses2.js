@@ -17,6 +17,7 @@ function spots(G, n, pad) { var r = roomBox(G), out = [{ x: pcx(G), y: pcy(G) }]
 /* ---------- 2. The Rust King (tank). Phase 3: the helmet is gone and only the glowing head takes real damage. ---------- */
 AI.rustking = {
   init: function (G, b) { b.y -= b.h / 2; b.st = 'walk'; b.v.rest = 40; b.v.n = 0; b.face = -1; },
+  onPhase: function (G, b) { if (b.phase === 3) BM.note(G, 'His helmet is off: hit the head'); },
   hit: function (G, b, s) { if (!bodyHit(b, s.x, s.y, s.r)) return -1; if (b.phase < 3) return 1; return s.y < b.y - b.h / 2 + 22 ? 2 : 0; },
   blast: function (G, b, x, y, r, dmg) { var dx = Math.max(Math.abs(x - b.x) - b.w / 2, 0), dy = Math.max(Math.abs(y - b.y) - b.h / 2, 0); if (dx * dx + dy * dy < r * r) damage(G, b, dmg * (b.phase < 3 ? 1 : y < b.y - 8 ? 1.5 : 0.25), true); },
   step: function (G, b) {
@@ -54,7 +55,7 @@ AI.slag = {
         if (b.stT > b.v.rest) { var opts = b.phase === 3 && b.v.ring < 2 ? ['geyW', 'throwW', 'floodW'] : ['geyW', 'throwW']; go(b, opts[b.v.n++ % opts.length]); }
         break;
       case 'geyW':
-        if (b.stT === 1) { b.v.spots = spots(G, 2 + b.phase, 16); for (i = 0; i < b.v.spots.length; i++) mark(b, b.v.spots[i].x, b.v.spots[i].y, 14, 36); sfx('warn'); }
+        if (b.stT === 1) { b.v.spots = spots(G, 2 + b.phase, 16); for (i = 0; i < b.v.spots.length; i++) mark(b, b.v.spots[i].x, b.v.spots[i].y, 17, 36); sfx('warn'); }
         if (b.stT > 36) go(b, 'gey'); break;
       case 'gey':
         if (b.stT === 1) { sfx('roar'); for (i = 0; i < b.v.spots.length; i++) { BM.boom(G, b.v.spots[i].x, b.v.spots[i].y, true); hurtNear(G, b.v.spots[i].x, b.v.spots[i].y, 17, 2); } }
@@ -76,11 +77,11 @@ AI.slag = {
 /* ---------- 4. Glacier Wyrm (overhead). Only the head can be hurt; the body blocks shots. ---------- */
 function trail(b, n, gap) { var h = b.v.hist, out = b.parts; out.length = 0; for (var i = 1; i <= n; i++) { var k = h.length - 1 - i * gap; if (k < 0) break; out.push(h[k]); } }
 AI.wyrm = {
-  init: function (G, b) { b.v.hist = []; b.v.t = 0; b.st = 'travel'; b.v.again = false; },
+  init: function (G, b) { b.v.hist = []; b.v.t = 0; b.st = 'travel'; b.v.again = false; BM.note(G, 'Only the head can be hurt'); },
   hit: function (G, b, s) { if (b.hidden) return -1; if (bodyHit(b, s.x, s.y, s.r)) return 1; for (var i = 0; i < b.parts.length; i++) { var dx = s.x - b.parts[i].x, dy = s.y - b.parts[i].y; if (dx * dx + dy * dy < 100) return 0; } return -1; },
   blast: function (G, b, x, y, r, dmg) { var dx = x - b.x, dy = y - b.y; if (!b.hidden && dx * dx + dy * dy < (r + 10) * (r + 10)) damage(G, b, dmg, true); },
   step: function (G, b) {
-    var r = roomBox(G), cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2, sp = 1.3 + b.phase * 0.25, i, p;
+    var r = roomBox(G), cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2, sp = 1.1 + b.phase * 0.2, i, p;
     switch (b.st) {
       case 'travel':
         b.v.t += 0.018 * sp; var tx = cx + Math.cos(b.v.t) * 150, ty = cy + Math.sin(b.v.t * 2) * 62, dx = tx - b.x, dy = ty - b.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -92,9 +93,9 @@ AI.wyrm = {
       case 'emergeW':
         if (b.stT === 1) { b.v.tx = Math.max(r.x0 + 20, Math.min(r.x1 - 20, pcx(G))); b.v.ty = Math.max(r.y0 + 20, Math.min(r.y1 - 20, pcy(G))); mark(b, b.v.tx, b.v.ty, 22, 38); sfx('warn'); }
         if (b.stT > 38) go(b, 'emerge'); break;
-      default: // emerge: burst out of the floor with a ring of ice
+      default: // emerge: burst out of the floor with a ring of ice, then lie there dazed for a moment: the time to hit the head
         if (b.stT === 1) { b.x = b.v.tx; b.y = b.v.ty; b.hidden = false; b.v.hist.length = 0; ring(G, b.x, b.y, 8 + b.phase * 2, 1.6, BK.EICE, b.tm * 0.2); hurtNear(G, b.x, b.y, 22, 2); BM.shake(G, 4); sfx('stomp'); b.v.t = Math.atan2((b.y - cy) / 62, (b.x - cx) / 150); }
-        if (b.stT > 30) { if (b.phase === 3 && (b.v.again = !b.v.again)) go(b, 'dive'); else go(b, 'travel'); }
+        if (b.stT > 88 - b.phase * 14) { if (b.phase === 3 && (b.v.again = !b.v.again)) go(b, 'dive'); else go(b, 'travel'); }
     }
     if (!b.hidden) { b.v.hist.push({ x: b.x, y: b.y }); if (b.v.hist.length > 90) b.v.hist.shift(); trail(b, 7, 9); p = BM.player(G); for (i = 0; i < b.parts.length; i++) { var ex = p.x + 4 - b.parts[i].x, ey = p.y + 4 - b.parts[i].y; if (ex * ex + ey * ey < 110) { BM.hurtPlayer(G, 1, b.parts[i].x, b.parts[i].y); break; } } }
   }
@@ -102,7 +103,7 @@ AI.wyrm = {
 
 /* ---------- 5. The Leviathan Eel (tank, under water). Its pulse electrifies all the water: get onto an island. ---------- */
 AI.leviathan = {
-  init: function (G, b) { b.y -= 44; b.w = 30; b.h = 22; b.v.hist = []; b.st = 'swim'; b.face = -1; b.v.n = 0; b.v.pulse = 0; b.v.mid = b.y; },
+  init: function (G, b) { b.y -= 44; b.w = 30; b.h = 22; b.v.hist = []; b.st = 'swim'; b.face = -1; b.v.n = 0; b.v.pulse = 0; b.v.mid = b.y; BM.note(G, 'When the water glows, get onto an island'); },
   hit: function (G, b, s) { if (bodyHit(b, s.x, s.y, s.r)) return 1; for (var i = 0; i < b.parts.length; i++) { var dx = s.x - b.parts[i].x, dy = s.y - b.parts[i].y; if (dx * dx + dy * dy < 121) return 0.5; } return -1; },
   step: function (G, b) {
     var a = G.arena, x0 = a.x0 + 34, x1 = a.x0 + 350, wy0 = a.y0 + 124, wy1 = a.y0 + 180, sp = 1 + b.phase * 0.3, t = G.tank, i;
@@ -148,7 +149,7 @@ AI.gearhead = {
         if (b.stT === 1) { var n = b.phase * 2 - 1; for (i = 0; i < n; i++) aimed(G, BK.EWRENCH, b.x, b.y + 10, 2, 1, (i - (n - 1) / 2) * 0.3, 4); sfx('eshot'); }
         if (b.stT > 10) { b.v.rest = 44 - b.phase * 6; go(b, 'idle'); } break;
       case 'pressW':
-        if (b.stT === 1) { b.v.spots = spots(G, 2 + b.phase, 20); for (i = 0; i < b.v.spots.length; i++) mark(b, b.v.spots[i].x - 15, b.v.spots[i].y - 15, 0, 38, 30, 30); sfx('warn'); }
+        if (b.stT === 1) { b.v.spots = spots(G, 2 + b.phase, 20); for (i = 0; i < b.v.spots.length; i++) mark(b, b.v.spots[i].x - 17, b.v.spots[i].y - 17, 0, 38, 34, 34); sfx('warn'); }
         if (b.stT > 38) go(b, 'press'); break;
       case 'press':
         if (b.stT === 1) { sfx('stomp'); BM.shake(G, 4); var px = pcx(G), py = pcy(G); for (i = 0; i < b.v.spots.length; i++) { var s = b.v.spots[i]; BM.fxAdd(G, 5, s.x, s.y, 0, 0, 16); if (Math.abs(px - s.x) < 17 && Math.abs(py - s.y) < 17) BM.hurtPlayer(G, 2, s.x, s.y); } }

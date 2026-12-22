@@ -34,6 +34,7 @@ CONTROLS (keyboard defaults / gamepad)
 
 GOOD TO KNOW
   * Checkpoints (the small beacons) save the game and refill the tank.
+  * The cannon dips by itself at creatures on the ground ahead, so there is no need to aim down.
   * Every hit on foot lowers the gun level. Capsule rooms refill it; they restock each visit.
   * Spikes and magma cost power and put you back on safe ground. Falls never hurt the tank.
   * The map (M) shows doors, gateways and which part a blocked gateway needs.

@@ -73,10 +73,11 @@ BM.SUBS = [{ id: 'seeker', name: 'Seeker missiles', cost: 1, dmg: 4 }, { id: 'fa
   { id: 'thunder', name: 'Thunder drop', cost: 3, dmg: 8 }];
 BM.AMMO_MAX = 30;
 
+/* warn: how much longer than the written figure a boss's wind-ups last, so there is time to see the mark and step out of it */
 BM.DIFF = [
-  { name: 'Easy', dmg: 0.5, bossHp: 0.75, gunLoss: 0.5, fuel: 1.5, drop: 1.6, inv: 60 },
-  { name: 'Normal', dmg: 1, bossHp: 1, gunLoss: 1, fuel: 1, drop: 1, inv: 60 },
-  { name: 'Hard', dmg: 1.5, bossHp: 1.3, gunLoss: 1, fuel: 1, drop: 0.6, inv: 45 }];
+  { name: 'Easy', dmg: 0.5, bossHp: 0.75, gunLoss: 0.5, fuel: 1.5, drop: 1.6, inv: 60, warn: 1.6 },
+  { name: 'Normal', dmg: 1, bossHp: 1, gunLoss: 1, fuel: 1, drop: 1, inv: 60, warn: 1.3 },
+  { name: 'Hard', dmg: 1.5, bossHp: 1.3, gunLoss: 1, fuel: 1, drop: 0.6, inv: 45, warn: 1 }];
 
 /* ---- enemies. view S = side, O = overhead. flags below. ---- */
 var EF = BM.EF = { FLY: 1, INVULN: 2, SHIELD: 4, HAZ: 8, PLATFORM: 16, WATER: 32, GREN: 64, LOW: 128, NOHIT: 256 };
@@ -163,7 +164,7 @@ BM.BOSS = {
   mantis:   { name: 'Grandmother Mantis', hp: 60,  view: 'O', part: 'breaker', score: 1000, w: 40, h: 36, needs: null },
   rustking: { name: 'The Rust King',      hp: 90,  view: 'S', part: 'hover',   score: 1500, w: 40, h: 64, needs: 'breaker' },
   slag:     { name: 'Slag Colossus',      hp: 110, view: 'O', part: 'treads',  score: 2000, w: 48, h: 44, needs: 'hover' },
-  wyrm:     { name: 'Glacier Wyrm',       hp: 120, view: 'O', part: 'dive',    score: 2500, w: 22, h: 22, needs: 'treads' },
+  wyrm:     { name: 'Glacier Wyrm',       hp: 100, view: 'O', part: 'dive',    score: 2500, w: 22, h: 22, needs: 'treads' },
   leviathan:{ name: 'The Leviathan Eel',  hp: 140, view: 'S', part: 'heat',    score: 3000, w: 72, h: 26, needs: 'dive' },
   gearhead: { name: 'Foreman Gearhead',   hp: 150, view: 'O', part: 'spark',   score: 3500, w: 48, h: 44, needs: 'heat' },
   queen:    { name: 'The Hive Queen',     hp: 170, view: 'O', part: 'key',     score: 4000, w: 56, h: 44, needs: 'treads' },

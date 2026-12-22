@@ -54,7 +54,9 @@ BM.bossBox = function (G, x, y, w, h, dmg) { var b = G.boss; if (!b || b.dying |
 BM.bossStep = function (G) {
   var b = G.boss, ai = AI[b.id], i;
   b.tm++; if (b.flash > 0) b.flash--; if (b.phaseT > 0) b.phaseT--;
-  for (i = b.marks.length - 1; i >= 0; i--) if (--b.marks[i].t <= 0) b.marks.splice(i, 1);
+  var windup = !b.dying && b.intro <= 0 && /W$/.test(b.st), hold = false;                    // a wind-up runs slower than the rest of the fight, by BM.DIFF[].warn
+  if (windup) { b.wu = (b.wu || 0) + 1 / BM.DIFF[G.set.diff].warn; if (b.wu < 1) hold = true; else b.wu -= 1; } else b.wu = 0;
+  if (!hold) for (i = b.marks.length - 1; i >= 0; i--) if (--b.marks[i].t <= 0) b.marks.splice(i, 1);
   b.tgt.x = b.x - b.w / 2; b.tgt.y = b.y - b.h / 2; b.tgt.act = !b.dying && !b.hidden;
   if (b.intro > 0) { b.intro--; return; }
   if (b.dying) {
@@ -65,8 +67,7 @@ BM.bossStep = function (G) {
   }
   var ph = b.hp > b.max * 0.66 ? 1 : b.hp > b.max * 0.33 ? 2 : 3;
   if (ph !== b.phase) { b.phase = ph; b.phaseT = 40; sfx('roar'); BM.shake(G, 3); if (ai.onPhase) ai.onPhase(G, b); }
-  b.stT++;
-  ai.step(G, b);
+  if (!hold) { b.stT++; ai.step(G, b); }
   if (!b.air && !b.hidden && b.touch) { var p = pl(G); if (p.inv <= 0 && p.x + p.w > b.x - b.w / 2 + 3 && p.x < b.x + b.w / 2 - 3 && p.y + p.h > b.y - b.h / 2 + 3 && p.y < b.y + b.h / 2 - 3) BM.hurtPlayer(G, b.touch, b.x, b.y); }
 };
 
@@ -84,11 +85,11 @@ AI.mantis = {
         if (d < 56) go(b, 'slashW'); else if (b.phase >= 3 && b.stT > 110) go(b, 'spinW'); else if (b.phase >= 2 && b.stT > 150) go(b, 'leapW');
         break;
       case 'slashW':
-        if (b.stT === 1) { mark(b, b.x + Math.cos(b.dir) * 30, b.y + Math.sin(b.dir) * 30, 34, 26); sfx('warn'); }
+        if (b.stT === 1) { mark(b, b.x + Math.cos(b.dir) * 30, b.y + Math.sin(b.dir) * 30, 36, 26); sfx('warn'); }
         if (b.stT > 26) go(b, 'slash'); break;
       case 'slash':
         cx = b.x + Math.cos(b.dir) * 30; cy = b.y + Math.sin(b.dir) * 30;
-        if (b.stT === 1) sfx('stomp'); if (b.stT < 10) hurtNear(G, cx, cy, 36, 2);
+        if (b.stT === 1) sfx('stomp'); if (b.stT < 8) hurtNear(G, cx, cy, 36, 2);
         if (b.stT > 12) { b.v.rest = 34; go(b, 'rest'); } break;
       case 'leapW':
         if (b.stT === 1) { b.v.tx = px; b.v.ty = py; b.v.fx = b.x; b.v.fy = b.y; mark(b, px, py, 30, 32); sfx('warn'); }

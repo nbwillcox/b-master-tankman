@@ -246,10 +246,13 @@ function drawShots(ctx, G, ox, oy) {
   for (var i = 0; i < G.bul.length; i++) {
     var b = G.bul[i]; if (!b.act) continue;
     var x = b.x - ox, y = b.y - oy, s = null;
-    if (b.k === BK.BOLT) s = b.vy ? SPR.bolt_v : (b.vx > 0 ? SPR.bolt_h : SPR.bolt_hf);
+    var sl = (b.k === BK.BOLT || b.k === BK.SHELL) && b.vx && b.vy > 0.4 ? Math.round(Math.atan2(b.vy, Math.abs(b.vx)) / 0.2618) : 0;   // fired with the barrel dipped
+    if (sl && HD.on && SPR.shell_a1) s = SPR[(b.k === BK.BOLT ? 'bolt_a' : 'shell_a') + Math.min(4, sl) + (b.vx < 0 ? 'f' : '')];
+    else if (sl || (b.vx && Math.abs(b.vx) > Math.abs(b.vy) && (b.k === BK.BOLT || b.k === BK.SHELL))) s = b.k === BK.BOLT ? (b.vx > 0 ? SPR.bolt_h : SPR.bolt_hf) : (b.vx > 0 ? SPR.shell_h : SPR.shell_hf);
+    else if (b.k === BK.BOLT) s = b.vy ? SPR.bolt_v : (b.vx > 0 ? SPR.bolt_h : SPR.bolt_hf);
     else if (b.k === BK.SHELL) s = b.vy < 0 ? SPR.shell_v : b.vy > 0 ? SPR.shell_d : (b.vx > 0 ? SPR.shell_h : SPR.shell_hf);
     else if (b.k === BK.SEEKER || b.k === BK.FAN) s = gfx.missile[(Math.round(Math.atan2(b.vy, b.vx) / 0.7854) + 8) & 7];
-    else if (b.k === BK.GUN) s = gfx.gb[b.lv];
+    else if (b.k === BK.GUN) { s = gfx.gb[b.lv]; if (G.mode === 2) { if (HD.on) BM.shadow(ctx, x, y + 1, 3.2, 1.6, 0.45); y -= BM.GUN_LIFT; } }
     else if (b.k === BK.GREN) { ctx.fillStyle = '#000000'; ctx.fillRect(Math.round(x - 2), Math.round(y + 1), 4, 2); s = SPR.grenade; y -= b.z; }
     else { var fr = gfx.shot[b.k]; if (fr) s = fr[(b.age >> 2) % fr.length]; }
     if ((b.k === BK.ETRAIL || b.k === BK.ECLOUD) && b.life < 24 && (b.life & 2) && !G.set.flash) continue; // thins out by flicker

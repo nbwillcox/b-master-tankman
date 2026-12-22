@@ -126,7 +126,7 @@ HD.tiles = function (ctx, G, front, ox, oy) {
       case T.CHECK: v = TC.CHECK + (cp && cp.r === R.id && R.checks[cp.i] && R.checks[cp.i].tx === tx && R.checks[cp.i].ty === ty ? 1 : 0); break;
       case T.DOOR: v = TC.DOOR; if (ty > 0 && R.t[i - c] === T.EMPTY) cell(ctx, im, TC.DOORTOP, px, py - 16); break;
       case T.ONEWAY: continue;                                              // ledges come after everything beside them: their ends reach over
-      case T.HONEY: liquid(ctx, 2, tx, ty, px, py, fr * 0.02, 0, 0.92); continue;
+      case T.HONEY: { var hs = function (x, y) { var q = x < 0 || y < 0 || x >= c || y >= R.rows ? T.SOLID : R.t[y * c + x]; return q === T.HONEY || (TF[q] & F.SOLID) ? 1 : 0; }, hq = SPR['hny_' + (hs(tx, ty - 1) + 2 * hs(tx + 1, ty) + 4 * hs(tx, ty + 1) + 8 * hs(tx - 1, ty))]; if (hq) ctx.drawImage(hq.c, hq.x, hq.y, hq.w, hq.h, px, py, 16, 16); else liquid(ctx, 2, tx, ty, px, py, fr * 0.02, 0, 0.92); continue; }
       case T.WATER: v = !(up & (F.WATER | F.SOLID)); liquid(ctx, 0, tx, ty, px, py, fr * 0.09, Math.sin(fr / 50) * 3, 0.72, v ? 3 : 0); if (v) surface(ctx, 0, fr, px, py); continue;
       case T.CUR_L: case T.CUR_R: case T.CUR_U: case T.CUR_D: liquid(ctx, 0, tx, ty, px, py, id === T.CUR_L ? fr * 0.8 : id === T.CUR_R ? -fr * 0.8 : 0, id === T.CUR_U ? fr * 0.8 : id === T.CUR_D ? -fr * 0.8 : 0, 0.72); v = TC.CUR + (id - T.CUR_L) * 2 + f2; break;
       case T.MAGMA: v = lavaTop(R, tx, ty); liquid(ctx, 1, tx, ty, px, py, fr * 0.05, 0, 1, v ? 3 : 0); if (v) surface(ctx, 1, fr, px, py);
@@ -176,21 +176,22 @@ function frontTiles(ctx, R, rg, fr, x0, y0, x1, y1, ox, oy) {
    2 right wall, 3 ceiling. d = 0 facing right (or down on a wall), 1 facing left (or up) */
 var aimNow = 0;
 HD.tank = function (ctx, x, y, o, d, aim, roll, lift, sag, kick) {
-  var K = A.tank, f = d ? -1 : 1, i, s, n, g, up; if (!K || !K.w) return;
+  var K = A.tank, f = d ? -1 : 1, i, n, g, up; if (!K || !K.w) return;
   function at(a, u) { a *= f; return o === 0 ? [x + a, y - u] : o === 1 ? [x + u, y + a] : o === 2 ? [x - u, y + a] : [x + a, y + u]; }
   function mid(s, p, flip) { if (!s) return; if (flip) ctx.flipImage(s.c, s.x, s.y, s.w, s.h, p[0] - s.w / 2, p[1] - s.h / 2, s.w, s.h); else ctx.drawImage(s.c, s.x, s.y, s.w, s.h, p[0] - s.w / 2, p[1] - s.h / 2, s.w, s.h); }
   n = Math.round(aim / 15);                                                        // the big gun, 24 angles
   g = o === 0 ? [n, d] : o === 1 ? (d ? [n + 6, 1] : [n - 6, 0]) : o === 2 ? (d ? [n + 6, 0] : [n - 6, 1]) : (d ? [n + 12, 0] : [n + 12, 1]);
-  up = Math.min(1, aim / 90); var gun = SPR['tk_g' + (((g[0] % 24) + 24) % 24)], gp = at(-2 - (kick || 0) * (1 - up), K.roof + K.mount + (lift || 0) - (sag || 0) - (kick || 0) * up);
+  up = Math.max(0, Math.min(1, aim / 90)); var gun = SPR['tk_g' + (((g[0] % 24) + 24) % 24)], gp = at(-2 - (kick || 0) * (1 - up), K.roof + K.mount + (lift || 0) - (sag || 0) - (kick || 0) * up);
   mid(gun, gp, g[1]);
-  s = SPR[o === 0 ? 'tk_b0' : o === 3 ? 'tk_b3' : d ? 'tk_b2' : 'tk_b1']; mid(s, at(0, K.h / 2 - 0.25 + (lift || 0) - (sag || 0)), o === 0 ? d : o === 1 ? 0 : o === 2 ? 1 : !d ? 0 : 1);
+  // three layers: the dark of the wheel wells, the tyres, then the body, whose fenders stay still in front of the turning tyres
+  var hull = o === 0 ? '0' : o === 3 ? '3' : d ? '2' : '1', hf = o === 0 ? d : o === 1 ? 0 : o === 2 ? 1 : d ? 1 : 0, hp = at(0, K.h / 2 - 0.25 + (lift || 0) - (sag || 0));
   var turn = ((Math.round(roll / K.r / (Math.PI / 24)) % 48) + 48) % 48, w = SPR['tk_w' + turn];
-  for (i = 0; i < K.wheels.length; i++) mid(w, at(K.wheels[i], K.r + (sag > 0 ? 0 : 0) - (lift < 0 ? 0 : (lift || 0) * 0.2)), o === 0 ? d : o === 3 ? d : d);
+  mid(SPR['tk_k' + hull], hp, hf); for (i = 0; i < K.wheels.length; i++) mid(w, at(K.wheels[i], K.r - (lift > 0.5 ? 0.4 : 0)), d); mid(SPR['tk_b' + hull], hp, hf);
 };
 HD.drawTank = function (ctx, G, ox, oy) {
   var t = G.tank, o = t.att, d = o === 1 || o === 2 ? (t.vface > 0 ? 0 : 1) : (t.face > 0 ? 0 : 1), cx = t.x + 14 - ox, fr = G.frame, moving = Math.abs(t.vx) > 0.05, roll = o === 1 || o === 2 ? t.y * (d ? -1 : 1) : t.x * (d ? -1 : 1);
   var px = o === 1 ? t.x - ox : o === 2 ? t.x + 28 - ox : cx, py = o === 0 ? t.y + 16 + t.stepVis - oy : o === 3 ? t.y - oy : t.y + 8 - oy;
-  var want = t.aimUp ? 90 : 0; aimNow += (want - aimNow) * 0.4; if (Math.abs(want - aimNow) < 4) aimNow = want;
+  var want = t.aimUp ? 90 : t.dip ? -Math.round(t.dip * 57.3) : 0; aimNow += (want - aimNow) * 0.4; if (Math.abs(want - aimNow) < 4) aimNow = want;
   var lift = o ? 0 : !t.ground ? 0.8 : moving ? Math.sin(fr * 0.9) * 0.16 : Math.sin(fr / 16) * 0.12, sag = t.squash > 0 ? 1.6 : 0, kick = t.cool > BM.TANK.fireRate - 5 ? 1.8 : 0;
   if (!o && t.ground) BM.shadow(ctx, cx, py - 0.5, 18, 3, 0.7);
   HD.tank(ctx, px, py, o, d, aimNow, roll, lift, sag, kick);

@@ -45,7 +45,7 @@ function spawnScan(G) {
 BM.enterDungeonRoom = function (G) {
   var D = G.D, rm = D.rooms[G.dRoom], s = G.save, i;
   for (i = 0; i < G.en.length; i++) G.en[i].act = false;
-  BM.pickClear(G); G.dSeen[G.dRoom] = 1;
+  BM.pickClear(G); G.dSeen[G.dRoom] = 1; G.dWait = 30; G.pilot.inv = Math.max(G.pilot.inv, 50);   // half a second to look round before anything moves
   rm.spawns.forEach(function (sp) {
     if (sp.k === 'p') { if (!s.items[sp.key]) BM.pickAdd(G, sp.type, sp.x, sp.y, sp.key, 0); return; }
     var key = G.dRoom + ':' + sp.n; if (G.dKilled[key]) return;
@@ -67,16 +67,19 @@ function kill(G, e, quiet) {
   else if (ai === 'pod') for (i = 0; i < 3; i++) BM.spawnEnemy(G, pre + 'larva', cx + Math.cos(i * 2.1) * 14, cy + Math.sin(i * 2.1) * 14, null);
   else if (ai === 'wisp' || ai === 'mine') { var p = BM.player(G), dx = p.x + p.w / 2 - cx, dy = p.y + p.h / 2 - cy; if (dx * dx + dy * dy < 24 * 24) BM.hurtPlayer(G, 2, cx, cy); }
 }
+/* the first time shots bounce off something, say what works instead (once per save) */
+function hint(G, key, text) { var fl2 = G.save.flags; if (!G.set.hints || fl2['h:' + key]) return; fl2['h:' + key] = 1; BM.note(G, text); G.note.t = 200; }
 /* returns 0 missed/ignored, 1 blocked, 2 hurt */
 BM.damageEnemy = function (G, e, dmg, b) {
   if (!e.act || e.hide) return 0;
   var f = e.def.flags, heavy = b && (b.boom > 0 || b.k === BK.SHELL);
   if ((f & EF.INVULN) || e.inv || e.shut) {
     if (e.def.ai === 'iceblock' && b && e.st === 0) { e.st = 1; e.vx = Math.abs(b.vx) > Math.abs(b.vy) ? (b.vx > 0 ? 2.5 : -2.5) : 0; e.vy = e.vx ? 0 : (b.vy > 0 ? 2.5 : -2.5); }
+    if (e.shut && b) hint(G, 'shut', 'Closed tight. Wait until it opens');
     sfx('clink'); return 1;
   }
-  if ((f & EF.GREN) && !(b && b.boom > 0) && b) { sfx('clink'); return 1; }
-  if ((f & EF.SHIELD) && b && !heavy && Math.abs(b.vx) > Math.abs(b.vy) && b.vx * e.face < 0) { sfx('clink'); BM.burst(G, b.x, b.y, 3, '#B8B8B8', 1.5); return 1; }
+  if ((f & EF.GREN) && !(b && b.boom > 0) && b) { hint(G, 'gren', 'Only grenades can hurt this one'); sfx('clink'); return 1; }
+  if ((f & EF.SHIELD) && b && !heavy && Math.abs(b.vx) > Math.abs(b.vy) && b.vx * e.face < 0) { hint(G, G.mode === 2 ? 'shieldO' : 'shield', G.mode === 2 ? 'Armoured front. Go round it or throw a grenade' : G.save.parts & P.breaker && G.mode === 0 ? 'Armoured front. Shells break it' : 'Armoured front. Hit it from behind'); sfx('clink'); BM.burst(G, b.x, b.y, 3, '#B8B8B8', 1.5); return 1; }
   e.hp -= dmg; e.flash = 4; sfx('ehit');
   if (e.def.ai === 'pod') e.hp = 0;
   if (e.hp <= 0) kill(G, e);
@@ -104,8 +107,8 @@ BM.shotsVsEnemies = function (G) {
     if (b.k === BK.GREN) { if (b.life > 1) continue; }
     for (var j = 0; j < G.en.length; j++) {
       var e = G.en[j]; if (!e.act || e.hide || (e.def.flags & EF.NOHIT) || e === b.h1 || e === b.h2) continue;
-      if ((e.def.flags & EF.LOW) && b.k !== BK.PISTOL) continue;
-      if (b.x + b.r < e.x || b.x - b.r > e.x + e.w || b.y + b.r < e.y || b.y - b.r > e.y + e.h) continue;
+      var pd = e.def.flags & EF.INVULN ? 0 : 2, top = e.def.flags & EF.INVULN ? 0 : e.def.view === 'S' ? 4 : 3;   // a shot counts where the creature is seen, which is a little more than the body that hurts you
+      if (b.x + b.r < e.x - pd || b.x - b.r > e.x + e.w + pd || b.y + b.r + (b.k === BK.PISTOL && G.mode === 1 ? BM.PISTOL_LOW : 0) < e.y - top || b.y - b.r > e.y + e.h + 1) continue;
       if (b.boom) { BM.killShot(G, b, false); break; }
       var r = BM.damageEnemy(G, e, b.dmg, b);
       if (r === 2 && b.pierce > 0) { b.pierce--; if (b.h1) b.h2 = e; else b.h1 = e; if (b.k === BK.SHELL) b.dmg = Math.max(1, b.dmg / 2); }
@@ -138,7 +141,12 @@ function pdy(e, p) { return p.y + p.h / 2 - (e.y + e.h / 2); }
 function eshot(G, e, k, vx, vy, dmg, life) { var b = BM.shoot(G, k, e.x + e.w / 2, e.y + e.h / 2, vx, vy, 1, dmg || 1, life || 200); if (b) { b.r = 3; sfx('eshot'); } return b; }
 function aim(G, e, k, sp, dmg, spread) { var b = BM.aimShot(G, k, e.x + e.w / 2, e.y + e.h / 2, sp, dmg || 1, 220, spread); if (b) b.r = 3; return b; }
 function four(G, e, sp, diag) { for (var i = 0; i < 4; i++) { var a = i * 1.5708 + (diag ? 0.7854 : 0); eshot(G, e, BK.EORB, Math.cos(a) * sp, Math.sin(a) * sp, 1, 200); } }
-function oMove(G, e, dx, dy) { return BM.dMove(G.D, e, dx, dy); }
+function oMove(G, e, dx, dy) { // creatures stay in the room they belong to: they do not follow through a doorway or wait inside one
+  var hit = BM.dMove(G.D, e, dx, dy), rm = G.D.rooms[G.dRoom], x0 = rm.ox + 16, y0 = rm.oy + 16, x1 = rm.ox + 368 - e.w, y1 = rm.oy + 192 - e.h;
+  if (e.x < x0) { e.x = x0; hit |= 1; } else if (e.x > x1) { e.x = x1; hit |= 1; }
+  if (e.y < y0) { e.y = y0; hit |= 2; } else if (e.y > y1) { e.y = y1; hit |= 2; }
+  return hit;
+}
 
 var INIT = {
   bat: function (G, e) { e.st = 0; }, hopper: function (G, e) { e.hide = true; e.y += 10; }, mole: function (G, e) { e.hide = true; },
@@ -350,7 +358,7 @@ var AI = {
 BM.AI = AI;
 
 BM.enemiesStep = function (G) {
-  if (G.mode === 2) { if (G.cam.slide) return; } else if (G.frame % 10 === 0) spawnScan(G);
+  if (G.mode === 2) { if (G.cam.slide) return; if (G.dWait > 0) { G.dWait--; return; } } else if (G.frame % 10 === 0) spawnScan(G);
   var p = BM.player(G), heat = (G.save.parts & P.heat) !== 0;
   for (var i = 0; i < G.en.length; i++) {
     var e = G.en[i]; if (!e.act) continue;

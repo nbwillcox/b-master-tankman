@@ -124,10 +124,12 @@ function explode(G, b, radius, dmg) {
   if (G.mode === 2) { var r = Math.ceil(radius / 16); for (var ty = fl(b.y) - r; ty <= fl(b.y) + r; ty++) for (var tx = fl(b.x) - r; tx <= fl(b.x) + r; tx++) { var ex = tx * 16 + 8 - b.x, ey = ty * 16 + 8 - b.y; if (ex * ex + ey * ey < (radius + 4) * (radius + 4)) BM.dBreak(G, tx, ty, true); } }
 }
 BM.explode = explode;
+/* overhead, the pilot's shots fly at the height of the gun in his hand: they are drawn this far above the spot on the floor that counts */
+BM.GUN_LIFT = 7;
 function killShot(G, b, hitWall) {
-  b.act = false;
+  b.act = false; var y = b.y - (b.k === BK.GUN && G.mode === 2 ? BM.GUN_LIFT : 0);
   if (b.boom) explode(G, b, b.boom, b.dmg);
-  else if (hitWall) { fxAdd(G, 0, b.x, b.y, 0, 0, 6, b.own ? '#EA9E22' : '#B3F3CC'); if (!b.own && b.k !== BK.PISTOL) BM.burst(G, b.x, b.y, 4, '#E4E594', 1.2); }
+  else if (hitWall) { fxAdd(G, 0, b.x, y, 0, 0, 6, b.own ? '#EA9E22' : '#B3F3CC'); if (!b.own && b.k !== BK.PISTOL) BM.burst(G, b.x, y, 4, '#E4E594', 1.2); }
 }
 BM.killShot = killShot;
 BM.shotsStep = function (G) {
@@ -168,11 +170,30 @@ BM.shotsStep = function (G) {
 };
 
 /* ---------- tank weapons ---------- */
+/* The cannon sits on the roof, higher than most ground creatures. So with something low ahead it dips by itself: this gives the
+   angle below level (radians, 0 = level) that points at the nearest thing the level shot would pass over, if nothing solid is
+   in the way. PIV / LEN are where the barrel turns and how long it is, the same as in the picture. */
+var PIVX = -2, PIVY = -4, LEN = 18.6, DIPMAX = 1.05;
+function sees(R, x0, y0, x1, y1) { var n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / 6), i; for (i = 1; i < n; i++) if (TF[BM.tileAt(R, fl(x0 + (x1 - x0) * i / n), fl(y0 + (y1 - y0) * i / n))] & F.SOLID) return false; return true; }
+BM.tankDip = function (G, t) {
+  if (t.att) return 0; var px = t.x + 14 + PIVX * t.face, py = t.y + PIVY, best = 0, bd = 190, i, e, dx, dy, a;
+  function look(x, y, w, h) {   // a box the shot should reach
+    dx = (x + w / 2 - px) * t.face; if (dx + w / 2 < 12 || dx - w / 2 > bd) return;
+    if (y + h < py + 1 || y - 3 <= py + 2) { if (y + h >= py - 2 && y - 3 <= py + 2 && dx < bd) { bd = dx; best = 0; } return; }   // already in the line of a level shot, or above it
+    dy = y + h * 0.35 - py; a = Math.atan2(dy, Math.max(4, dx)); if (a > DIPMAX) { if (dx > 40) return; a = DIPMAX; }
+    if (dx < bd && sees(G.R, px, py + 1, x + w / 2 - t.face * (w / 2 + 2), y + h * 0.35)) { bd = dx; best = a; }
+  }
+  for (i = 0; i < G.en.length; i++) { e = G.en[i]; if (!e.act || e.hide || (e.def.flags & (BM.EF.NOHIT | BM.EF.INVULN)) || e.def.ai === 'sentinel') continue; look(e.x, e.y, e.w, e.h); }
+  if (G.boss && !G.boss.dying && !G.boss.hidden && G.boss.tgt.act) look(G.boss.tgt.x, G.boss.tgt.y, G.boss.tgt.w, G.boss.tgt.h);
+  return best;
+};
 function countShots(G, k) { var n = 0; for (var i = 0; i < G.bul.length; i++) if (G.bul[i].act && G.bul[i].k === k) n++; return n; }
 BM.countShots = countShots;
 BM.tankWeapons = function (G, t, I) {
   if (t.cool > 0) t.cool--; if (t.scool > 0) t.scool--; if (t.flash > 0) t.flash--;
+  t.dip = 0;
   t.aimUp = t.att ? (t.att === 3 ? !!I.h.down : (t.att === 1 ? !!I.h.right : !!I.h.left)) : !!I.h.up; // which way the turret points, for drawing
+  if (!t.att && !t.aimUp) t.dip = BM.tankDip(G, t);
   var s = G.save, n, i;
   if (I.p.subNext || I.p.subPrev) { // pick the next unlocked sub-weapon
     for (n = 0, i = s.sub; n < 3; n++) { i = (i + (I.p.subNext ? 1 : 2)) % 3; if (s.subs & (1 << i)) { if (i !== s.sub) sfx('move'); s.sub = i; break; } }
@@ -184,8 +205,8 @@ BM.tankWeapons = function (G, t, I) {
   var breaker = (s.parts & P.breaker) !== 0, kind = breaker ? BK.SHELL : BK.BOLT;
   if (countShots(G, kind) >= K.boltMax) return;
   var dx = t.face, dy = 0, cx = t.x + 14, cy = t.y + 8, mx, my;
-  if (!t.att) { if (I.h.up) { dx = 0; dy = -1; mx = cx - t.face * 2; my = t.y - 16; } else { mx = cx + t.face * 17; my = t.y - 2; } }
-  else if (t.att === 3) { if (I.h.down) { dx = 0; dy = 1; mx = cx; my = t.y + 20; } else { mx = cx + t.face * 17; my = t.y + 12; } }
+  if (!t.att) { if (I.h.up) { dx = 0; dy = -1; mx = cx - t.face * 2; my = t.y - 16; } else { dx = t.face * Math.cos(t.dip); dy = Math.sin(t.dip); mx = cx + PIVX * t.face + LEN * dx; my = t.y + PIVY + LEN * dy; if (TF[BM.tileAt(G.R, fl(mx), fl(my))] & F.SOLID) { var low = t.y + 6; if (!(TF[BM.tileAt(G.R, fl(cx + t.face * 15), fl(low))] & F.SOLID)) { mx = cx + t.face * 15; my = low; dx = t.face; dy = 0; } } } }   // under a low roof the shot leaves from the nose instead of hitting the rock over the tank
+  else if (t.att === 3) { if (I.h.down) { dx = 0; dy = 1; mx = cx; my = t.y + 20; } else { mx = cx + t.face * 17; my = t.y + 19; if (TF[BM.tileAt(G.R, fl(mx), fl(my))] & F.SOLID) my = t.y + 12; } }
   else { var away = t.att === 1 ? 1 : -1; if (t.att === 1 ? I.h.right : I.h.left) { dx = away; dy = 0; mx = cx + away * 18; my = cy; } else { dx = 0; dy = t.vface; mx = cx + away * 4; my = cy + t.vface * 18; } }
   var b = shoot(G, kind, mx, my, dx * K.boltSpeed, dy * K.boltSpeed, 0, breaker ? 2 : 1, K.boltLife);
   if (b) { b.pierce = breaker ? 1 : 0; b.r = breaker ? 3 : 2; t.cool = K.fireRate; t.flash = 2; t.fx = mx; t.fy = my; sfx(breaker ? 'shell' : 'shot'); }
@@ -217,10 +238,18 @@ function thunderTick(G, t) { // a bolt straight down from the tank: hits every 6
 }
 
 /* ---------- the pilot's weapons ---------- */
-BM.footWeapons = function (G, p, I) { // side view: a weak pistol, one shot at a time, low enough to hit floor mines
+/* side view: a weak pistol, one shot at a time. it leaves from the pistol in his hand; its hits still reach down to the floor
+   (BM.PISTOL_LOW, see shotsVsEnemies), and with a floor mine ahead he aims down at it */
+BM.PISTOL_LOW = 7;
+function mineAhead(G, x, y, face) {
+  var best = null, bd = PK.pistolRange, i, e, d;
+  for (i = 0; i < G.en.length; i++) { e = G.en[i]; if (!e.act || e.hide || !(e.def.flags & BM.EF.LOW)) continue; d = (e.x + e.w / 2 - x) * face; if (d > 4 && d < bd && e.y > y && e.y - y < 14) { bd = d; best = e; } }
+  return best ? (best.y + best.h / 2 - y) / bd : 0;
+}
+BM.footWeapons = function (G, p, I) {
   if (p.cool > 0) p.cool--;
   if (!I.p.fire || p.cool > 0 || countShots(G, BK.PISTOL) >= 1) return;
-  var up = I.h.up && !p.swim, b = shoot(G, BK.PISTOL, p.x + 4 + (up ? 0 : p.face * 6), up ? p.y - 2 : p.y + 9, up ? 0 : p.face * PK.pistolSpeed, up ? -PK.pistolSpeed : 0, 0, 1, (PK.pistolRange / PK.pistolSpeed) | 0);
+  var up = I.h.up && !p.swim, gx = p.x + 4 + p.face * 6, gy = p.swim ? p.y + 8 : p.y + 2, b = shoot(G, BK.PISTOL, gx, up ? gy - 3 : gy, up ? 0 : p.face * PK.pistolSpeed, up ? -PK.pistolSpeed : p.swim ? 0 : mineAhead(G, gx, gy, p.face) * PK.pistolSpeed, 0, 1, (PK.pistolRange / PK.pistolSpeed) | 0);
   if (b) { p.cool = 10; sfx('pistol'); }
 };
 var DIRS = [[0, 1], [0, -1], [1, 0], [-1, 0]];
